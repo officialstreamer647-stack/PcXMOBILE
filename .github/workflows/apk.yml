@@ -1,0 +1,28 @@
+name: Construire PCX Mobile
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Décompresser le kit
+        run: if ls PCX*.zip; then unzip -o PCX*.zip -x '.github/*'; fi
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - name: Source Winlator (version figée)
+        run: |
+          git init src && cd src
+          git fetch --depth 1 https://github.com/brunodev85/winlator-app 6179f856dc9b16f6c632e4d9ca2691180af0d181
+          git checkout FETCH_HEAD
+      - run: python3 scripts/pcx.py src
+      - name: NDK et CMake
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;24.0.8215888" "cmake;3.22.1" "platforms;android-35"
+      - run: cd src && bash gradlew assembleDebug --no-daemon
+      - name: APK et somme de contrôle
+        run: |
+          mkdir out
+          cp src/app/build/outputs/apk/debug/*.apk out/PCX_MOBILE_ARM64.apk
+          cp src/LICENSE out/LICENSE-Winlator.txt
+          cd out && sha256sum PCX_MOBILE_ARM64.apk > SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: PCX_MOBILE_ARM64, path: out}
